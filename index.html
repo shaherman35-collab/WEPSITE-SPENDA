@@ -3190,28 +3190,24 @@ const PpdbPage = ({
   foto: foto
 })));
 
+/* Daftar kartu Menu Layanan. Data lama (3 link tetap) otomatis diubah jadi daftar. */
+const getMenuItems = d => {
+  const m = d.menuLayanan || {};
+  if (Array.isArray(m.items)) return m.items;
+  return [
+    { id: "ujian", icon: "📝", judul: "Ujian Sekolah", desc: "Portal untuk mengakses ujian sekolah secara online.", link: m.ujianLink || "" },
+    { id: "kelulusan", icon: "🎓", judul: "Portal Kelulusan", desc: "Cek informasi dan pengumuman kelulusan siswa.", link: m.kelulusanLink || "" },
+    { id: "absensi", icon: "📷", judul: "Absensi Siswa (QR Code)", desc: "Portal absensi siswa menggunakan pemindaian QR Code.", link: m.absensiLink || "" }
+  ];
+};
+
 /* ──── MENU LAYANAN PAGE ──── */
 const MenuLayananPage = ({
   d,
   go,
   foto
 }) => {
-  const items = [{
-    key: "ujianLink",
-    icon: "📝",
-    judul: "Ujian Sekolah",
-    desc: "Portal untuk mengakses ujian sekolah secara online."
-  }, {
-    key: "kelulusanLink",
-    icon: "🎓",
-    judul: "Portal Kelulusan",
-    desc: "Cek informasi dan pengumuman kelulusan siswa."
-  }, {
-    key: "absensiLink",
-    icon: "📷",
-    judul: "Absensi Siswa (QR Code)",
-    desc: "Portal absensi siswa menggunakan pemindaian QR Code."
-  }];
+  const items = getMenuItems(d);
   const bukaLink = (link) => {
     if (link) {
       window.open(link, "_blank", "noopener,noreferrer");
@@ -3232,9 +3228,9 @@ const MenuLayananPage = ({
   }, /*#__PURE__*/React.createElement("div", {
     className: "menu-layanan-grid"
   }, items.map(it => {
-    const link = d.menuLayanan && d.menuLayanan[it.key];
+    const link = it.link;
     return /*#__PURE__*/React.createElement("div", {
-      key: it.key,
+      key: it.id,
       className: "menu-layanan-card",
       onClick: () => bukaLink(link)
     }, /*#__PURE__*/React.createElement("div", {
@@ -3428,6 +3424,15 @@ const LocalInput = ({ value, onChange, className, style, placeholder, rows }) =>
     onBlur: commit
   });
 };
+
+/* Berita & foto galeri: yang paling baru ditambahkan tampil paling depan.
+   Waktu tambah dibaca dari id buatan genId; data bawaan (id pendek) dianggap paling lama. */
+const waktuTambah = x => String(x.id).length >= 12 ? parseInt(String(x.id).slice(0, -4), 36) || 0 : 0;
+const urutkanTerbaru = data => ({
+  ...data,
+  berita: [...(data.berita || [])].sort((a, b) => waktuTambah(b) - waktuTambah(a) || String(b.tanggal || "").localeCompare(String(a.tanggal || ""))),
+  galeri: [...(data.galeri || [])].sort((a, b) => waktuTambah(b) - waktuTambah(a))
+});
 
 const AdminPanel = ({
   d,
@@ -3911,14 +3916,14 @@ tab === "umum" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PU
     className: "af-add mt-16",
     onClick: () => setD(dd => ({
       ...dd,
-      berita: [...d.berita, {
+      berita: [{
         id: genId(),
         judul: "",
         kategori: "Kegiatan",
         isi: "",
         link: "",
         tanggal: new Date().toISOString().slice(0, 10)
-      }]
+      }, ...d.berita]
     }))
   }, "+ Tambah Berita")), tab === "struktur" && /*#__PURE__*/React.createElement(React.Fragment, null,
   /*#__PURE__*/React.createElement("h3", { className: "ah3" }, "Struktur Organisasi"),
@@ -4359,31 +4364,35 @@ tab === "unduhan" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#_
     onClick: () => upd("ppdb", {
       syarat: [...d.ppdb.syarat, ""]
     })
-  }, "+ Tambah Syarat")), tab === "menuLayanan" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h3", {
-    className: "ah3"
-  }, "Menu Layanan"), /*#__PURE__*/React.createElement("p", {
-    className: "admin-hint"
-  }, "Atur link tujuan untuk setiap kartu menu di halaman \u201cMenu\u201d. Saat kartu diklik, pengunjung akan langsung diarahkan ke link ini di tab baru."), /*#__PURE__*/React.createElement("div", {
-    className: "af-grid"
-  }, /*#__PURE__*/React.createElement(F, {
-    label: "Link Ujian Sekolah",
-    val: d.menuLayanan.ujianLink,
-    onChange: v => upd("menuLayanan", {
-      ujianLink: v
-    })
-  }), /*#__PURE__*/React.createElement(F, {
-    label: "Link Portal Kelulusan",
-    val: d.menuLayanan.kelulusanLink,
-    onChange: v => upd("menuLayanan", {
-      kelulusanLink: v
-    })
-  }), /*#__PURE__*/React.createElement(F, {
-    label: "Link Absensi Siswa (QR Code)",
-    val: d.menuLayanan.absensiLink,
-    onChange: v => upd("menuLayanan", {
-      absensiLink: v
-    })
-  }))), tab === "galeri" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h3", {
+  }, "+ Tambah Syarat")), tab === "menuLayanan" && /*#__PURE__*/React.createElement(React.Fragment, null,
+  React.createElement("h3", { className: "ah3" }, "Menu Layanan"),
+  React.createElement("p", { className: "admin-hint" }, "Tambah, edit, atau hapus kartu di halaman “Menu”. Klik “Simpan Semua” agar perubahan tersimpan."),
+  getMenuItems(d).map((m, i) => {
+    const ubah = fn => setD(dd => ({ ...dd, menuLayanan: { ...dd.menuLayanan, items: fn(getMenuItems(dd)) } }));
+    return React.createElement("div", { key: m.id, className: "af-card" },
+      React.createElement("div", { className: "af-card-head" },
+        React.createElement("span", null, m.judul || `Menu #${i + 1}`),
+        React.createElement("button", {
+          className: "af-del",
+          onClick: () => { if (window.confirm(`Hapus menu "${m.judul || "tanpa judul"}"?`)) ubah(a => a.filter(x => x.id !== m.id)); }
+        }, "Hapus")
+      ),
+      [["icon", "Ikon (emoji)"], ["judul", "Judul"], ["desc", "Deskripsi"], ["link", "Link tujuan (https://...)"]].map(([k, label]) =>
+        React.createElement("div", { key: k, className: "af-group" },
+          React.createElement("label", { className: "af-label" }, label),
+          React.createElement(LocalInput, {
+            value: m[k],
+            onChange: v => ubah(a => a.map(x => x.id === m.id ? { ...x, [k]: v } : x))
+          })
+        )
+      )
+    );
+  }),
+  React.createElement("button", {
+    className: "af-add mt-16",
+    onClick: () => setD(dd => ({ ...dd, menuLayanan: { ...dd.menuLayanan, items: [...getMenuItems(dd), { id: genId(), icon: "🔗", judul: "", desc: "", link: "" }] } }))
+  }, "+ Tambah Menu")
+), tab === "galeri" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h3", {
     className: "ah3"
   }, "Galeri"), d.galeri.map((g, i) => /*#__PURE__*/React.createElement("div", {
     key: g.id,
@@ -4431,11 +4440,11 @@ tab === "unduhan" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#_
     className: "af-add",
     onClick: () => setD(dd => ({
       ...dd,
-      galeri: [...d.galeri, {
+      galeri: [{
         id: genId(),
         judul: "",
         tipe: ""
-      }]
+      }, ...d.galeri]
     }))
   }, "+ Tambah Item"))), /*#__PURE__*/React.createElement("div", {
     className: "save-bar"
@@ -4532,7 +4541,7 @@ const Footer = ({
 function App() {
   const [page, setPage] = useState("beranda");
   const [adminIn, setAdminIn] = useState(false);
-  const [d, setD] = useState(() => loadData(DEFAULT_DATA));
+  const [d, setD] = useState(() => urutkanTerbaru(loadData(DEFAULT_DATA)));
   const [foto, setFoto] = useState(() => loadFoto());
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -4541,7 +4550,7 @@ function App() {
         loadDataRemote(DEFAULT_DATA),
         loadFotoRemote()
       ]);
-      setD(remoteData);
+      setD(urutkanTerbaru(remoteData));
       setFoto(remoteFoto);
       setLoading(false);
     })();
